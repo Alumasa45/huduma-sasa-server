@@ -1,0 +1,17 @@
+# ===================================================================
+# Example configuration file for Huduma Sasa
+# SETUP: Copy this to config.yaml and update with your values
+# $ cp config.example.yaml config.yaml
+# ===================================================================
+
+database:
+  url: "postgres://root:huduma@localhost:5432/huduma?sslmode=disable"
+
+jwt:
+  secret: "change-this-to-a-secure-random-string-in-production"
+  issuer: "huduma-auth-service"
+  audience: "huduma-api"
+
+server:
+  port: "8080"
+

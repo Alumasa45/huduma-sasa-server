@@ -1,0 +1,32 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"telemed.com/huduma/internal/domain"
+)
+
+type APIKeyRepository interface {
+	// API key management
+	CreateAPIKey(ctx context.Context, apiKey *domain.APIKey) error
+	GetAPIKeyByHash(ctx context.Context, keyHash string) (*domain.APIKey, error)
+	GetAPIKeyByID(ctx context.Context, id string) (*domain.APIKey, error)
+	ListAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error)
+	ListActiveAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error)
+	UpdateAPIKeyLastUsed(ctx context.Context, id string) error
+	UpdateAPIKeyName(ctx context.Context, id, name, description string) (*domain.APIKey, error)
+	RevokeAPIKey(ctx context.Context, id string) error
+	RevokeAllUserAPIKeys(ctx context.Context, userID string) error
+	DeleteAPIKey(ctx context.Context, id string) error
+	DeleteExpiredAPIKeys(ctx context.Context) error
+	CountActiveAPIKeysByUser(ctx context.Context, userID string) (int64, error)
+	GetAPIKeyUsageStats(ctx context.Context, userID string) (*APIKeyStats, error)
+}
+
+type APIKeyStats struct {
+	TotalKeys  int64      `json:"total_keys"`
+	ActiveKeys int64      `json:"active_keys"`
+	UsedKeys   int64      `json:"used_keys"`
+	LastUsed   *time.Time `json:"last_used"`
+}
