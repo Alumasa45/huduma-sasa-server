@@ -55,6 +55,9 @@ logs/
 tmp/
 temp/
 
+# Air (hot reload) files
+build-errors.log
+
 # Documentation (private)
 docs/
 

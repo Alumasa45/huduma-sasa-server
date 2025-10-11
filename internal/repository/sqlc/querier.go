@@ -12,21 +12,35 @@ import (
 )
 
 type Querier interface {
+	ActivateServiceAccount(ctx context.Context, id pgtype.UUID) error
+	AddPermissionToRole(ctx context.Context, arg AddPermissionToRoleParams) (RolePermission, error)
+	AssignRoleToServiceAccount(ctx context.Context, arg AssignRoleToServiceAccountParams) (ServiceAccountRole, error)
+	AssignRoleToUser(ctx context.Context, arg AssignRoleToUserParams) (UserRole, error)
 	CleanupOldAuditLogs(ctx context.Context) error
-	CountActiveAPIKeysByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CountActiveAPIKeysByServiceAccount(ctx context.Context, serviceAccountID pgtype.UUID) (int64, error)
 	CountActivePasswordResetTokensByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveSessionsByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveTokensByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountFailedLoginAttemptsByIP(ctx context.Context, ipAddress *netip.Addr) (int64, error)
 	CountFailedLoginAttemptsByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CountPermissions(ctx context.Context) (int64, error)
+	CountPermissionsByRole(ctx context.Context, roleID pgtype.UUID) (int64, error)
+	CountRolesByServiceAccount(ctx context.Context, serviceAccountID pgtype.UUID) (int64, error)
+	CountRolesByTenant(ctx context.Context, tenantID pgtype.UUID) (int64, error)
+	CountRolesByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CountServiceAccountsByTenant(ctx context.Context, tenantID pgtype.UUID) (int64, error)
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error)
 	CreateAuthAuditLog(ctx context.Context, arg CreateAuthAuditLogParams) (AuthAuditLog, error)
 	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) (PasswordResetToken, error)
+	CreatePermission(ctx context.Context, arg CreatePermissionParams) (Permission, error)
+	CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error)
+	CreateServiceAccount(ctx context.Context, arg CreateServiceAccountParams) (ServiceAccount, error)
 	CreateTenant(ctx context.Context, arg CreateTenantParams) (Tenant, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateUserSession(ctx context.Context, arg CreateUserSessionParams) (UserSession, error)
 	DeactivateAllUserSessions(ctx context.Context, userID pgtype.UUID) error
+	DeactivateServiceAccount(ctx context.Context, id pgtype.UUID) error
 	DeactivateSession(ctx context.Context, sessionToken string) error
 	DeleteAPIKey(ctx context.Context, id pgtype.UUID) error
 	DeleteAllUserPasswordResetTokens(ctx context.Context, userID pgtype.UUID) error
@@ -36,7 +50,10 @@ type Querier interface {
 	DeleteExpiredTokens(ctx context.Context) error
 	DeleteInactiveSessions(ctx context.Context) error
 	DeletePasswordResetToken(ctx context.Context, id pgtype.UUID) error
+	DeletePermission(ctx context.Context, id pgtype.UUID) error
 	DeleteRevokedTokens(ctx context.Context) error
+	DeleteRole(ctx context.Context, id pgtype.UUID) error
+	DeleteServiceAccount(ctx context.Context, id pgtype.UUID) error
 	DeleteSession(ctx context.Context, sessionToken string) error
 	DeleteTenant(ctx context.Context, id pgtype.UUID) error
 	DeleteUsedPasswordResetTokens(ctx context.Context) error
@@ -44,7 +61,7 @@ type Querier interface {
 	DeleteUsersByTenant(ctx context.Context, tenantID pgtype.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, error)
 	GetAPIKeyByID(ctx context.Context, id pgtype.UUID) (ApiKey, error)
-	GetAPIKeyUsageStats(ctx context.Context, userID pgtype.UUID) (GetAPIKeyUsageStatsRow, error)
+	GetAPIKeyUsageStats(ctx context.Context, serviceAccountID pgtype.UUID) (GetAPIKeyUsageStatsRow, error)
 	GetActiveTokensByUser(ctx context.Context, userID pgtype.UUID) ([]AuthToken, error)
 	GetAuditLogStats(ctx context.Context) (GetAuditLogStatsRow, error)
 	GetAuditLogsByEventType(ctx context.Context, eventType string) ([]AuthAuditLog, error)
@@ -58,8 +75,19 @@ type Querier interface {
 	GetFailedLoginAttemptsByUser(ctx context.Context, userID pgtype.UUID) ([]AuthAuditLog, error)
 	GetPasswordResetTokenByHash(ctx context.Context, tokenHash string) (PasswordResetToken, error)
 	GetPasswordResetTokenByID(ctx context.Context, id pgtype.UUID) (PasswordResetToken, error)
+	GetPermission(ctx context.Context, id pgtype.UUID) (Permission, error)
+	GetPermissionByResourceAction(ctx context.Context, arg GetPermissionByResourceActionParams) (Permission, error)
 	GetRecentAuditLogs(ctx context.Context, limit int32) ([]AuthAuditLog, error)
 	GetRecentAuditLogsByUser(ctx context.Context, arg GetRecentAuditLogsByUserParams) ([]AuthAuditLog, error)
+	GetRole(ctx context.Context, id pgtype.UUID) (Role, error)
+	GetRoleByName(ctx context.Context, arg GetRoleByNameParams) (Role, error)
+	GetRolePermission(ctx context.Context, id pgtype.UUID) (RolePermission, error)
+	GetRolePermissionByRoleAndPermission(ctx context.Context, arg GetRolePermissionByRoleAndPermissionParams) (RolePermission, error)
+	GetRoleWithPermissions(ctx context.Context, id pgtype.UUID) ([]GetRoleWithPermissionsRow, error)
+	GetServiceAccount(ctx context.Context, id pgtype.UUID) (ServiceAccount, error)
+	GetServiceAccountByName(ctx context.Context, arg GetServiceAccountByNameParams) (ServiceAccount, error)
+	GetServiceAccountRole(ctx context.Context, id pgtype.UUID) (ServiceAccountRole, error)
+	GetServiceAccountRoleByServiceAccountAndRole(ctx context.Context, arg GetServiceAccountRoleByServiceAccountAndRoleParams) (ServiceAccountRole, error)
 	GetSessionByID(ctx context.Context, id pgtype.UUID) (UserSession, error)
 	GetSessionByToken(ctx context.Context, sessionToken string) (UserSession, error)
 	GetSessionStats(ctx context.Context, userID pgtype.UUID) (GetSessionStatsRow, error)
@@ -70,30 +98,63 @@ type Querier interface {
 	GetUserByEmailAndTenant(ctx context.Context, arg GetUserByEmailAndTenantParams) (User, error)
 	GetUserByEmailAndTenantWithTenant(ctx context.Context, arg GetUserByEmailAndTenantWithTenantParams) (GetUserByEmailAndTenantWithTenantRow, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
+	GetUserRole(ctx context.Context, id pgtype.UUID) (UserRole, error)
+	GetUserRoleByUserAndRole(ctx context.Context, arg GetUserRoleByUserAndRoleParams) (UserRole, error)
 	GetUserWithTenant(ctx context.Context, id pgtype.UUID) (GetUserWithTenantRow, error)
-	ListAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) ([]ApiKey, error)
-	ListActiveAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) ([]ApiKey, error)
+	ListAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID pgtype.UUID) ([]ApiKey, error)
+	ListActiveAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID pgtype.UUID) ([]ApiKey, error)
+	ListActiveServiceAccounts(ctx context.Context, tenantID pgtype.UUID) ([]ServiceAccount, error)
 	ListActiveSessionsByUserID(ctx context.Context, userID pgtype.UUID) ([]UserSession, error)
 	ListActiveTenants(ctx context.Context) ([]Tenant, error)
+	ListAllRoles(ctx context.Context) ([]Role, error)
 	ListAllUsers(ctx context.Context) ([]User, error)
 	ListPasswordResetTokensByUserID(ctx context.Context, userID pgtype.UUID) ([]PasswordResetToken, error)
+	ListPermissions(ctx context.Context) ([]Permission, error)
+	ListPermissionsByResource(ctx context.Context, resource string) ([]Permission, error)
+	ListPermissionsByRole(ctx context.Context, roleID pgtype.UUID) ([]Permission, error)
+	ListRoles(ctx context.Context, tenantID pgtype.UUID) ([]Role, error)
+	ListRolesByPermission(ctx context.Context, permissionID pgtype.UUID) ([]Role, error)
+	ListRolesByServiceAccount(ctx context.Context, serviceAccountID pgtype.UUID) ([]Role, error)
+	ListRolesByUser(ctx context.Context, userID pgtype.UUID) ([]Role, error)
+	ListServiceAccountPermissions(ctx context.Context, serviceAccountID pgtype.UUID) ([]Permission, error)
+	ListServiceAccounts(ctx context.Context, tenantID pgtype.UUID) ([]ServiceAccount, error)
+	ListServiceAccountsByRole(ctx context.Context, roleID pgtype.UUID) ([]ServiceAccount, error)
 	ListSessionsByUserID(ctx context.Context, userID pgtype.UUID) ([]UserSession, error)
+	ListSystemRoles(ctx context.Context, tenantID pgtype.UUID) ([]Role, error)
 	ListTenants(ctx context.Context) ([]Tenant, error)
+	ListUserPermissions(ctx context.Context, userID pgtype.UUID) ([]Permission, error)
+	ListUsersByRole(ctx context.Context, roleID pgtype.UUID) ([]User, error)
 	ListUsersByTenant(ctx context.Context, tenantID pgtype.UUID) ([]User, error)
 	MarkPasswordResetTokenUsed(ctx context.Context, tokenHash string) error
+	RemoveAllPermissionsFromRole(ctx context.Context, roleID pgtype.UUID) error
+	RemoveAllRolesFromServiceAccount(ctx context.Context, serviceAccountID pgtype.UUID) error
+	RemoveAllRolesFromUser(ctx context.Context, userID pgtype.UUID) error
+	RemovePermissionFromRole(ctx context.Context, arg RemovePermissionFromRoleParams) error
+	RemoveRoleFromServiceAccount(ctx context.Context, arg RemoveRoleFromServiceAccountParams) error
+	RemoveRoleFromUser(ctx context.Context, arg RemoveRoleFromUserParams) error
 	RevokeAPIKey(ctx context.Context, id pgtype.UUID) error
-	RevokeAllUserAPIKeys(ctx context.Context, userID pgtype.UUID) error
+	RevokeAllServiceAccountAPIKeys(ctx context.Context, serviceAccountID pgtype.UUID) error
 	RevokeAllUserTokens(ctx context.Context, userID pgtype.UUID) error
 	RevokeAllUserTokensByType(ctx context.Context, arg RevokeAllUserTokensByTypeParams) error
 	RevokeAuthToken(ctx context.Context, tokenHash string) error
+	RoleHasPermission(ctx context.Context, arg RoleHasPermissionParams) (bool, error)
+	ServiceAccountHasPermission(ctx context.Context, arg ServiceAccountHasPermissionParams) (bool, error)
+	ServiceAccountHasRole(ctx context.Context, arg ServiceAccountHasRoleParams) (bool, error)
 	UpdateAPIKeyLastUsed(ctx context.Context, id pgtype.UUID) error
 	UpdateAPIKeyName(ctx context.Context, arg UpdateAPIKeyNameParams) (ApiKey, error)
+	UpdatePermission(ctx context.Context, arg UpdatePermissionParams) (Permission, error)
+	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
+	UpdateServiceAccount(ctx context.Context, arg UpdateServiceAccountParams) (ServiceAccount, error)
+	UpdateServiceAccountRoleExpiry(ctx context.Context, arg UpdateServiceAccountRoleExpiryParams) (ServiceAccountRole, error)
 	UpdateSessionActivity(ctx context.Context, sessionToken string) error
 	UpdateTenant(ctx context.Context, arg UpdateTenantParams) (Tenant, error)
 	UpdateTenantStatus(ctx context.Context, arg UpdateTenantStatusParams) (Tenant, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
 	UpdateUserLastLogin(ctx context.Context, id pgtype.UUID) error
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (User, error)
+	UpdateUserRoleExpiry(ctx context.Context, arg UpdateUserRoleExpiryParams) (UserRole, error)
+	UserHasPermission(ctx context.Context, arg UserHasPermissionParams) (bool, error)
+	UserHasRole(ctx context.Context, arg UserHasRoleParams) (bool, error)
 }
 
 var _ Querier = (*Queries)(nil)
