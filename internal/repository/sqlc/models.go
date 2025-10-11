@@ -12,7 +12,6 @@ import (
 
 type ApiKey struct {
 	ID          pgtype.UUID        `json:"id"`
-	UserID      pgtype.UUID        `json:"user_id"`
 	KeyHash     string             `json:"key_hash"`
 	Name        string             `json:"name"`
 	Description pgtype.Text        `json:"description"`
@@ -22,6 +21,8 @@ type ApiKey struct {
 	LastUsedAt  pgtype.Timestamptz `json:"last_used_at"`
 	RevokedAt   pgtype.Timestamptz `json:"revoked_at"`
 	IsActive    pgtype.Bool        `json:"is_active"`
+	// Reference to the service account that owns this API key
+	ServiceAccountID pgtype.UUID `json:"service_account_id"`
 }
 
 type AuthAuditLog struct {
@@ -57,6 +58,69 @@ type PasswordResetToken struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+// System-wide permissions that can be assigned to roles
+type Permission struct {
+	ID pgtype.UUID `json:"id"`
+	// The resource being protected (e.g., appointments, users, agent)
+	Resource string `json:"resource"`
+	// The action allowed on the resource (e.g., create, read, update, delete)
+	Action      string             `json:"action"`
+	Description pgtype.Text        `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+// Tenant-specific roles that group permissions together
+type Role struct {
+	ID pgtype.UUID `json:"id"`
+	// The tenant this role belongs to
+	TenantID pgtype.UUID `json:"tenant_id"`
+	// Unique name of the role within the tenant (e.g., admin, receptionist, ai_agent)
+	Name        string      `json:"name"`
+	Description pgtype.Text `json:"description"`
+	// System roles are protected and cannot be deleted or modified
+	IsSystemRole pgtype.Bool        `json:"is_system_role"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+// Maps roles to permissions (many-to-many relationship)
+type RolePermission struct {
+	ID pgtype.UUID `json:"id"`
+	// The role being granted permissions
+	RoleID pgtype.UUID `json:"role_id"`
+	// The permission being granted to the role
+	PermissionID pgtype.UUID        `json:"permission_id"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+// Service accounts for AI agents and automated systems
+type ServiceAccount struct {
+	ID pgtype.UUID `json:"id"`
+	// Human-readable name for the service account
+	Name        string      `json:"name"`
+	Description pgtype.Text `json:"description"`
+	TenantID    pgtype.UUID `json:"tenant_id"`
+	IsActive    pgtype.Bool `json:"is_active"`
+	// User who created this service account
+	CreatedBy pgtype.UUID        `json:"created_by"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+// Maps service accounts (AI agents) to roles (many-to-many relationship)
+type ServiceAccountRole struct {
+	ID pgtype.UUID `json:"id"`
+	// The service account being assigned a role
+	ServiceAccountID pgtype.UUID `json:"service_account_id"`
+	// The role being assigned to the service account
+	RoleID pgtype.UUID `json:"role_id"`
+	// The user who assigned this role (for audit trail)
+	AssignedBy pgtype.UUID        `json:"assigned_by"`
+	AssignedAt pgtype.Timestamptz `json:"assigned_at"`
+	// Optional expiration date for time-bound role assignments
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
 type Tenant struct {
 	ID        pgtype.UUID        `json:"id"`
 	Name      string             `json:"name"`
@@ -75,6 +139,20 @@ type User struct {
 	TenantID  pgtype.UUID        `json:"tenant_id"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+// Maps human users to roles (many-to-many relationship)
+type UserRole struct {
+	ID pgtype.UUID `json:"id"`
+	// The human user being assigned a role
+	UserID pgtype.UUID `json:"user_id"`
+	// The role being assigned to the user
+	RoleID pgtype.UUID `json:"role_id"`
+	// The user who assigned this role (for audit trail)
+	AssignedBy pgtype.UUID        `json:"assigned_by"`
+	AssignedAt pgtype.Timestamptz `json:"assigned_at"`
+	// Optional expiration date for time-bound role assignments
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
 type UserSession struct {

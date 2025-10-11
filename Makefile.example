@@ -68,6 +68,10 @@ mock:
 server:
 	go run cmd/server/main.go
 
+# Run the server with hot reload (development mode)
+dev:
+	air
+
 # Build the server
 build:
 	go build -o bin/server cmd/server/main.go
@@ -149,6 +153,7 @@ help:
 	@echo "  make sqlc              - Generate sqlc code"
 	@echo "  make mock              - Generate all mocks"
 	@echo "  make server            - Run the server"
+	@echo "  make dev               - Run the server with hot reload (development mode)"
 	@echo "  make build             - Build the server binary"
 	@echo "  make test              - Run tests"
 	@echo "  make test-coverage     - Run tests with coverage report"
@@ -166,5 +171,5 @@ help:
 	@echo "  make teardown          - Full teardown"
 	@echo "  make help              - Show this help message"
 
-.PHONY: postgres postgres-stop createdb dropdb migrateup migratedown migrateup1 migratedown1 migrateforce sqlc mock server build test test-coverage deps tidy fmt vet lint psql show-tables migration-version create-test-tenant clean setup teardown help
+.PHONY: postgres postgres-stop createdb dropdb migrateup migratedown migrateup1 migratedown1 migrateforce sqlc mock server dev build test test-coverage deps tidy fmt vet lint psql show-tables migration-version create-test-tenant clean setup teardown help
 

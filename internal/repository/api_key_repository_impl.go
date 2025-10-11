@@ -23,11 +23,11 @@ func NewAPIKeyRepository(db *pgxpool.Pool) APIKeyRepository {
 
 func (r *apiKeyRepository) CreateAPIKey(ctx context.Context, apiKey *domain.APIKey) error {
 	_, err := r.queries.CreateAPIKey(ctx, sqlc.CreateAPIKeyParams{
-		UserID:      stringToUUID(apiKey.UserID),
-		KeyHash:     apiKey.KeyHash,
-		Name:        apiKey.Name,
-		Description: stringToText(apiKey.Description),
-		ExpiresAt:   toTimestamptz(apiKey.ExpiresAt),
+		ServiceAccountID: stringToUUID(apiKey.ServiceAccountID),
+		KeyHash:          apiKey.KeyHash,
+		Name:             apiKey.Name,
+		Description:      stringToText(apiKey.Description),
+		ExpiresAt:        toTimestamptz(apiKey.ExpiresAt),
 	})
 	return err
 }
@@ -50,8 +50,8 @@ func (r *apiKeyRepository) GetAPIKeyByID(ctx context.Context, id string) (*domai
 	return r.mapToDomainAPIKey(result), nil
 }
 
-func (r *apiKeyRepository) ListAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error) {
-	results, err := r.queries.ListAPIKeysByUserID(ctx, stringToUUID(userID))
+func (r *apiKeyRepository) ListAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error) {
+	results, err := r.queries.ListAPIKeysByServiceAccountID(ctx, stringToUUID(serviceAccountID))
 	if err != nil {
 		return nil, err
 	}
@@ -59,8 +59,8 @@ func (r *apiKeyRepository) ListAPIKeysByUserID(ctx context.Context, userID strin
 	return r.mapToDomainAPIKeys(results), nil
 }
 
-func (r *apiKeyRepository) ListActiveAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error) {
-	results, err := r.queries.ListActiveAPIKeysByUserID(ctx, stringToUUID(userID))
+func (r *apiKeyRepository) ListActiveAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error) {
+	results, err := r.queries.ListActiveAPIKeysByServiceAccountID(ctx, stringToUUID(serviceAccountID))
 	if err != nil {
 		return nil, err
 	}
@@ -89,8 +89,8 @@ func (r *apiKeyRepository) RevokeAPIKey(ctx context.Context, id string) error {
 	return r.queries.RevokeAPIKey(ctx, stringToUUID(id))
 }
 
-func (r *apiKeyRepository) RevokeAllUserAPIKeys(ctx context.Context, userID string) error {
-	return r.queries.RevokeAllUserAPIKeys(ctx, stringToUUID(userID))
+func (r *apiKeyRepository) RevokeAllServiceAccountAPIKeys(ctx context.Context, serviceAccountID string) error {
+	return r.queries.RevokeAllServiceAccountAPIKeys(ctx, stringToUUID(serviceAccountID))
 }
 
 func (r *apiKeyRepository) DeleteAPIKey(ctx context.Context, id string) error {
@@ -101,13 +101,13 @@ func (r *apiKeyRepository) DeleteExpiredAPIKeys(ctx context.Context) error {
 	return r.queries.DeleteExpiredAPIKeys(ctx)
 }
 
-func (r *apiKeyRepository) CountActiveAPIKeysByUser(ctx context.Context, userID string) (int64, error) {
-	count, err := r.queries.CountActiveAPIKeysByUser(ctx, stringToUUID(userID))
+func (r *apiKeyRepository) CountActiveAPIKeysByServiceAccount(ctx context.Context, serviceAccountID string) (int64, error) {
+	count, err := r.queries.CountActiveAPIKeysByServiceAccount(ctx, stringToUUID(serviceAccountID))
 	return count, err
 }
 
-func (r *apiKeyRepository) GetAPIKeyUsageStats(ctx context.Context, userID string) (*APIKeyStats, error) {
-	result, err := r.queries.GetAPIKeyUsageStats(ctx, stringToUUID(userID))
+func (r *apiKeyRepository) GetAPIKeyUsageStats(ctx context.Context, serviceAccountID string) (*APIKeyStats, error) {
+	result, err := r.queries.GetAPIKeyUsageStats(ctx, stringToUUID(serviceAccountID))
 	if err != nil {
 		return nil, err
 	}
@@ -129,17 +129,17 @@ func (r *apiKeyRepository) GetAPIKeyUsageStats(ctx context.Context, userID strin
 
 func (r *apiKeyRepository) mapToDomainAPIKey(result sqlc.ApiKey) *domain.APIKey {
 	return &domain.APIKey{
-		ID:          uuidToString(result.ID),
-		UserID:      uuidToString(result.UserID),
-		KeyHash:     result.KeyHash,
-		Name:        result.Name,
-		Description: textToString(result.Description),
-		ExpiresAt:   fromTimestamptz(result.ExpiresAt),
-		CreatedAt:   result.CreatedAt.Time,
-		UpdatedAt:   result.UpdatedAt.Time,
-		LastUsedAt:  fromTimestamptz(result.LastUsedAt),
-		RevokedAt:   fromTimestamptz(result.RevokedAt),
-		IsActive:    boolToBool(result.IsActive),
+		ID:               uuidToString(result.ID),
+		ServiceAccountID: uuidToString(result.ServiceAccountID),
+		KeyHash:          result.KeyHash,
+		Name:             result.Name,
+		Description:      textToString(result.Description),
+		ExpiresAt:        fromTimestamptz(result.ExpiresAt),
+		CreatedAt:        result.CreatedAt.Time,
+		UpdatedAt:        result.UpdatedAt.Time,
+		LastUsedAt:       fromTimestamptz(result.LastUsedAt),
+		RevokedAt:        fromTimestamptz(result.RevokedAt),
+		IsActive:         boolToBool(result.IsActive),
 	}
 }
 

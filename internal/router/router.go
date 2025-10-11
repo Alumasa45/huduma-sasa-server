@@ -9,11 +9,14 @@ import (
 )
 
 type Router struct {
-	authHandler    *handler.AuthHandler
-	userHandler    *handler.UserHandler
-	tenantHandler  *handler.TenantHandler
-	apiKeyHandler  *handler.APIKeyHandler
-	authMiddleware *middleware.AuthMiddleware
+	authHandler           *handler.AuthHandler
+	userHandler           *handler.UserHandler
+	tenantHandler         *handler.TenantHandler
+	apiKeyHandler         *handler.APIKeyHandler
+	permissionHandler     *handler.PermissionHandler
+	roleHandler           *handler.RoleHandler
+	serviceAccountHandler *handler.ServiceAccountHandler
+	authMiddleware        *middleware.AuthMiddleware
 }
 
 func NewRouter(
@@ -21,14 +24,20 @@ func NewRouter(
 	userHandler *handler.UserHandler,
 	tenantHandler *handler.TenantHandler,
 	apiKeyHandler *handler.APIKeyHandler,
+	permissionHandler *handler.PermissionHandler,
+	roleHandler *handler.RoleHandler,
+	serviceAccountHandler *handler.ServiceAccountHandler,
 	authMiddleware *middleware.AuthMiddleware,
 ) *Router {
 	return &Router{
-		authHandler:    authHandler,
-		userHandler:    userHandler,
-		tenantHandler:  tenantHandler,
-		apiKeyHandler:  apiKeyHandler,
-		authMiddleware: authMiddleware,
+		authHandler:           authHandler,
+		userHandler:           userHandler,
+		tenantHandler:         tenantHandler,
+		apiKeyHandler:         apiKeyHandler,
+		permissionHandler:     permissionHandler,
+		roleHandler:           roleHandler,
+		serviceAccountHandler: serviceAccountHandler,
+		authMiddleware:        authMiddleware,
 	}
 }
 
@@ -69,6 +78,49 @@ func (r *Router) SetupRoutes() *http.ServeMux {
 	mux.HandleFunc("POST /api/keys/revoke", r.authMiddleware.RequireAuth(http.HandlerFunc(r.apiKeyHandler.RevokeAPIKey)).ServeHTTP)
 	mux.HandleFunc("POST /api/keys/revoke-all", r.authMiddleware.RequireAuth(http.HandlerFunc(r.apiKeyHandler.RevokeAllAPIKeys)).ServeHTTP)
 	mux.HandleFunc("GET /api/keys/stats", r.authMiddleware.RequireAuth(http.HandlerFunc(r.apiKeyHandler.GetUsageStats)).ServeHTTP)
+
+	// Permission routes (protected - admin only)
+	mux.HandleFunc("POST /api/permissions", r.authMiddleware.RequireAuth(http.HandlerFunc(r.permissionHandler.CreatePermission)).ServeHTTP)
+	mux.HandleFunc("GET /api/permissions", r.authMiddleware.RequireAuth(http.HandlerFunc(r.permissionHandler.ListPermissions)).ServeHTTP)
+	mux.HandleFunc("GET /api/permissions/get", r.authMiddleware.RequireAuth(http.HandlerFunc(r.permissionHandler.GetPermission)).ServeHTTP)
+	mux.HandleFunc("PUT /api/permissions/update", r.authMiddleware.RequireAuth(http.HandlerFunc(r.permissionHandler.UpdatePermission)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/permissions/delete", r.authMiddleware.RequireAuth(http.HandlerFunc(r.permissionHandler.DeletePermission)).ServeHTTP)
+
+	// Role routes (protected - admin only)
+	mux.HandleFunc("POST /api/roles", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.CreateRole)).ServeHTTP)
+	mux.HandleFunc("GET /api/roles", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.ListRoles)).ServeHTTP)
+	mux.HandleFunc("GET /api/roles/get", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.GetRole)).ServeHTTP)
+	mux.HandleFunc("PUT /api/roles/update", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.UpdateRole)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/roles/delete", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.DeleteRole)).ServeHTTP)
+	mux.HandleFunc("GET /api/roles/permissions", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.GetRolePermissions)).ServeHTTP)
+	mux.HandleFunc("POST /api/roles/permissions/add", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.AddPermissionToRole)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/roles/permissions/remove", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.RemovePermissionFromRole)).ServeHTTP)
+
+	// User role assignment routes (protected - admin only)
+	mux.HandleFunc("POST /api/users/roles/assign", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.AssignRoleToUser)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/users/roles/remove", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.RemoveRoleFromUser)).ServeHTTP)
+	mux.HandleFunc("GET /api/users/roles", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.GetUserRoles)).ServeHTTP)
+	mux.HandleFunc("GET /api/users/permissions", r.authMiddleware.RequireAuth(http.HandlerFunc(r.roleHandler.GetUserPermissions)).ServeHTTP)
+
+	// Service Account routes (protected - admin only)
+	mux.HandleFunc("POST /api/service-accounts", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.CreateServiceAccount)).ServeHTTP)
+	mux.HandleFunc("GET /api/service-accounts", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.ListServiceAccounts)).ServeHTTP)
+	mux.HandleFunc("GET /api/service-accounts/get", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.GetServiceAccount)).ServeHTTP)
+	mux.HandleFunc("PUT /api/service-accounts/update", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.UpdateServiceAccount)).ServeHTTP)
+	mux.HandleFunc("POST /api/service-accounts/activate", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.ActivateServiceAccount)).ServeHTTP)
+	mux.HandleFunc("POST /api/service-accounts/deactivate", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.DeactivateServiceAccount)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/service-accounts/delete", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.DeleteServiceAccount)).ServeHTTP)
+
+	// Service Account API Key routes (protected - admin only)
+	mux.HandleFunc("POST /api/service-accounts/keys", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.CreateAPIKey)).ServeHTTP)
+	mux.HandleFunc("GET /api/service-accounts/keys/list", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.ListAPIKeys)).ServeHTTP)
+	mux.HandleFunc("POST /api/service-accounts/keys/revoke", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.RevokeAPIKey)).ServeHTTP)
+
+	// Service Account role assignment routes (protected - admin only)
+	mux.HandleFunc("POST /api/service-accounts/roles/assign", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.AssignRoleToServiceAccount)).ServeHTTP)
+	mux.HandleFunc("DELETE /api/service-accounts/roles/remove", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.RemoveRoleFromServiceAccount)).ServeHTTP)
+	mux.HandleFunc("GET /api/service-accounts/roles", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.GetServiceAccountRoles)).ServeHTTP)
+	mux.HandleFunc("GET /api/service-accounts/permissions", r.authMiddleware.RequireAuth(http.HandlerFunc(r.serviceAccountHandler.GetServiceAccountPermissions)).ServeHTTP)
 
 	return mux
 }

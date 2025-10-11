@@ -42,6 +42,9 @@ func main() {
 	sessionRepo := repository.NewSessionRepository(dbPool)
 	auditRepo := repository.NewAuditRepository(dbPool)
 	apiKeyRepo := repository.NewAPIKeyRepository(dbPool)
+	permissionRepo := repository.NewPermissionRepository(dbPool)
+	roleRepo := repository.NewRoleRepository(dbPool)
+	serviceAccountRepo := repository.NewServiceAccountRepository(dbPool)
 
 	log.Println("Repositories initialized")
 
@@ -58,6 +61,9 @@ func main() {
 		config.JWT.Audience,
 	)
 	apiKeyService := service.NewAPIKeyService(apiKeyRepo, auditRepo)
+	permissionService := service.NewPermissionService(permissionRepo, auditRepo)
+	roleService := service.NewRoleService(roleRepo, permissionRepo, auditRepo)
+	serviceAccountService := service.NewServiceAccountService(serviceAccountRepo, apiKeyService, auditRepo)
 
 	log.Println("Services initialized")
 
@@ -66,6 +72,9 @@ func main() {
 	tenantHandler := handler.NewTenantHandler(tenantService)
 	authHandler := handler.NewAuthHandler(authService)
 	apiKeyHandler := handler.NewAPIKeyHandler(apiKeyService)
+	permissionHandler := handler.NewPermissionHandler(permissionService)
+	roleHandler := handler.NewRoleHandler(roleService)
+	serviceAccountHandler := handler.NewServiceAccountHandler(serviceAccountService, roleService)
 
 	log.Println("Handlers initialized")
 
@@ -75,7 +84,7 @@ func main() {
 	log.Println("Middleware initialized")
 
 	// Initialize router and setup routes
-	appRouter := router.NewRouter(authHandler, userHandler, tenantHandler, apiKeyHandler, authMiddleware)
+	appRouter := router.NewRouter(authHandler, userHandler, tenantHandler, apiKeyHandler, permissionHandler, roleHandler, serviceAccountHandler, authMiddleware)
 	mux := appRouter.SetupRoutes()
 
 	log.Println("Routes configured")

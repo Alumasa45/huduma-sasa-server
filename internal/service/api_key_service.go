@@ -15,15 +15,15 @@ import (
 
 type APIKeyService interface {
 	// API Key management
-	CreateAPIKey(ctx context.Context, userID, name, description string, expiresInDays *int) (*domain.APIKeyResponse, error)
-	GetAPIKey(ctx context.Context, userID, keyID string) (*domain.APIKey, error)
-	ListAPIKeys(ctx context.Context, userID string) ([]*domain.APIKey, error)
-	ListActiveAPIKeys(ctx context.Context, userID string) ([]*domain.APIKey, error)
-	UpdateAPIKey(ctx context.Context, userID, keyID, name, description string) (*domain.APIKey, error)
-	RevokeAPIKey(ctx context.Context, userID, keyID string) error
-	RevokeAllAPIKeys(ctx context.Context, userID string) error
+	CreateAPIKey(ctx context.Context, serviceAccountID, name, description string, expiresInDays *int) (*domain.APIKeyResponse, error)
+	GetAPIKey(ctx context.Context, serviceAccountID, keyID string) (*domain.APIKey, error)
+	ListAPIKeys(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error)
+	ListActiveAPIKeys(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error)
+	UpdateAPIKey(ctx context.Context, serviceAccountID, keyID, name, description string) (*domain.APIKey, error)
+	RevokeAPIKey(ctx context.Context, serviceAccountID, keyID string) error
+	RevokeAllAPIKeys(ctx context.Context, serviceAccountID string) error
 	ValidateAPIKey(ctx context.Context, rawKey string) (*domain.APIKey, error)
-	GetUsageStats(ctx context.Context, userID string) (*repository.APIKeyStats, error)
+	GetUsageStats(ctx context.Context, serviceAccountID string) (*repository.APIKeyStats, error)
 }
 
 type apiKeyService struct {
@@ -38,7 +38,7 @@ func NewAPIKeyService(apiKeyRepo repository.APIKeyRepository, auditRepo reposito
 	}
 }
 
-func (s *apiKeyService) CreateAPIKey(ctx context.Context, userID, name, description string, expiresInDays *int) (*domain.APIKeyResponse, error) {
+func (s *apiKeyService) CreateAPIKey(ctx context.Context, serviceAccountID, name, description string, expiresInDays *int) (*domain.APIKeyResponse, error) {
 	rawKey, err := generateAPIKey()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate API key: %w", err)
@@ -52,7 +52,7 @@ func (s *apiKeyService) CreateAPIKey(ctx context.Context, userID, name, descript
 		expiresAt = &expiry
 	}
 
-	apiKey := domain.NewAPIKey(userID, keyHash, name, description, expiresAt)
+	apiKey := domain.NewAPIKey(serviceAccountID, keyHash, name, description, expiresAt)
 
 	// Store in database
 	if err := s.apiKeyRepo.CreateAPIKey(ctx, apiKey); err != nil {
@@ -60,7 +60,7 @@ func (s *apiKeyService) CreateAPIKey(ctx context.Context, userID, name, descript
 	}
 
 	// Log audit event
-	s.logAuditEvent(ctx, &userID, domain.EventTypeAPIKeyCreated, true, nil)
+	s.logAuditEvent(ctx, &serviceAccountID, domain.EventTypeAPIKeyCreated, true, nil)
 
 	// Return response with raw key (only shown once!)
 	return &domain.APIKeyResponse{
@@ -70,34 +70,34 @@ func (s *apiKeyService) CreateAPIKey(ctx context.Context, userID, name, descript
 }
 
 // GetAPIKey retrieves an API key by ID (validates ownership)
-func (s *apiKeyService) GetAPIKey(ctx context.Context, userID, keyID string) (*domain.APIKey, error) {
+func (s *apiKeyService) GetAPIKey(ctx context.Context, serviceAccountID, keyID string) (*domain.APIKey, error) {
 	apiKey, err := s.apiKeyRepo.GetAPIKeyByID(ctx, keyID)
 	if err != nil {
 		return nil, fmt.Errorf("API key not found")
 	}
 
 	// Verify ownership
-	if apiKey.UserID != userID {
+	if apiKey.ServiceAccountID != serviceAccountID {
 		return nil, fmt.Errorf("access denied")
 	}
 
 	return apiKey, nil
 }
 
-// ListAPIKeys returns all API keys for a user
-func (s *apiKeyService) ListAPIKeys(ctx context.Context, userID string) ([]*domain.APIKey, error) {
-	return s.apiKeyRepo.ListAPIKeysByUserID(ctx, userID)
+// ListAPIKeys returns all API keys for a service account
+func (s *apiKeyService) ListAPIKeys(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error) {
+	return s.apiKeyRepo.ListAPIKeysByServiceAccountID(ctx, serviceAccountID)
 }
 
 // ListActiveAPIKeys returns only active API keys
-func (s *apiKeyService) ListActiveAPIKeys(ctx context.Context, userID string) ([]*domain.APIKey, error) {
-	return s.apiKeyRepo.ListActiveAPIKeysByUserID(ctx, userID)
+func (s *apiKeyService) ListActiveAPIKeys(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error) {
+	return s.apiKeyRepo.ListActiveAPIKeysByServiceAccountID(ctx, serviceAccountID)
 }
 
 // UpdateAPIKey updates API key name and description
-func (s *apiKeyService) UpdateAPIKey(ctx context.Context, userID, keyID, name, description string) (*domain.APIKey, error) {
+func (s *apiKeyService) UpdateAPIKey(ctx context.Context, serviceAccountID, keyID, name, description string) (*domain.APIKey, error) {
 	// Verify ownership
-	existingKey, err := s.GetAPIKey(ctx, userID, keyID)
+	existingKey, err := s.GetAPIKey(ctx, serviceAccountID, keyID)
 	if err != nil {
 		return nil, err
 	}
@@ -112,9 +112,9 @@ func (s *apiKeyService) UpdateAPIKey(ctx context.Context, userID, keyID, name, d
 }
 
 // RevokeAPIKey revokes a specific API key
-func (s *apiKeyService) RevokeAPIKey(ctx context.Context, userID, keyID string) error {
+func (s *apiKeyService) RevokeAPIKey(ctx context.Context, serviceAccountID, keyID string) error {
 	// Verify ownership
-	_, err := s.GetAPIKey(ctx, userID, keyID)
+	_, err := s.GetAPIKey(ctx, serviceAccountID, keyID)
 	if err != nil {
 		return err
 	}
@@ -125,19 +125,19 @@ func (s *apiKeyService) RevokeAPIKey(ctx context.Context, userID, keyID string) 
 	}
 
 	// Log audit event
-	s.logAuditEvent(ctx, &userID, domain.EventTypeAPIKeyRevoked, true, nil)
+	s.logAuditEvent(ctx, &serviceAccountID, domain.EventTypeAPIKeyRevoked, true, nil)
 
 	return nil
 }
 
-// RevokeAllAPIKeys revokes all API keys for a user
-func (s *apiKeyService) RevokeAllAPIKeys(ctx context.Context, userID string) error {
-	if err := s.apiKeyRepo.RevokeAllUserAPIKeys(ctx, userID); err != nil {
+// RevokeAllAPIKeys revokes all API keys for a service account
+func (s *apiKeyService) RevokeAllAPIKeys(ctx context.Context, serviceAccountID string) error {
+	if err := s.apiKeyRepo.RevokeAllServiceAccountAPIKeys(ctx, serviceAccountID); err != nil {
 		return fmt.Errorf("failed to revoke all API keys: %w", err)
 	}
 
 	// Log audit event
-	s.logAuditEvent(ctx, &userID, domain.EventTypeAPIKeyRevoked, true, nil)
+	s.logAuditEvent(ctx, &serviceAccountID, domain.EventTypeAPIKeyRevoked, true, nil)
 
 	return nil
 }
@@ -156,7 +156,7 @@ func (s *apiKeyService) ValidateAPIKey(ctx context.Context, rawKey string) (*dom
 
 	// Check if valid
 	if !apiKey.IsValid() {
-		s.logAuditEvent(ctx, &apiKey.UserID, domain.EventTypeAPIKeyUsed, false, apiKeyStringPtr("API key expired or revoked"))
+		s.logAuditEvent(ctx, &apiKey.ServiceAccountID, domain.EventTypeAPIKeyUsed, false, apiKeyStringPtr("API key expired or revoked"))
 		return nil, fmt.Errorf("API key expired or revoked")
 	}
 
@@ -164,14 +164,14 @@ func (s *apiKeyService) ValidateAPIKey(ctx context.Context, rawKey string) (*dom
 	s.apiKeyRepo.UpdateAPIKeyLastUsed(ctx, apiKey.ID)
 
 	// Log successful use
-	s.logAuditEvent(ctx, &apiKey.UserID, domain.EventTypeAPIKeyUsed, true, nil)
+	s.logAuditEvent(ctx, &apiKey.ServiceAccountID, domain.EventTypeAPIKeyUsed, true, nil)
 
 	return apiKey, nil
 }
 
 // GetUsageStats returns API key usage statistics
-func (s *apiKeyService) GetUsageStats(ctx context.Context, userID string) (*repository.APIKeyStats, error) {
-	return s.apiKeyRepo.GetAPIKeyUsageStats(ctx, userID)
+func (s *apiKeyService) GetUsageStats(ctx context.Context, serviceAccountID string) (*repository.APIKeyStats, error) {
+	return s.apiKeyRepo.GetAPIKeyUsageStats(ctx, serviceAccountID)
 }
 
 // Helper functions

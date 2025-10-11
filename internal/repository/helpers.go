@@ -116,3 +116,24 @@ func ipToString(ip *netip.Addr) string {
 	}
 	return ip.String()
 }
+
+// UUID pointer helpers
+func uuidPtrFromStringPtr(s *string) pgtype.UUID {
+	if s == nil {
+		return pgtype.UUID{Valid: false}
+	}
+	return stringToUUID(*s)
+}
+
+func stringPtrFromUUIDPtr(u pgtype.UUID) *string {
+	if !u.Valid {
+		return nil
+	}
+	str := uuidToString(u)
+	return &str
+}
+
+// Bool conversion helpers
+func boolToPgBool(b bool) pgtype.Bool {
+	return pgtype.Bool{Bool: b, Valid: true}
+}

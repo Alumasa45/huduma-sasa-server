@@ -11,11 +11,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countActiveAPIKeysByUser = `-- name: CountActiveAPIKeysByUser :one
+const countActiveAPIKeysByServiceAccount = `-- name: CountActiveAPIKeysByServiceAccount :one
 SELECT COUNT(*)
 FROM api_keys
 WHERE
-    user_id = $1
+    service_account_id = $1
     AND is_active = true
     AND revoked_at IS NULL
     AND (
@@ -24,8 +24,8 @@ WHERE
     )
 `
 
-func (q *Queries) CountActiveAPIKeysByUser(ctx context.Context, userID pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveAPIKeysByUser, userID)
+func (q *Queries) CountActiveAPIKeysByServiceAccount(ctx context.Context, serviceAccountID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAPIKeysByServiceAccount, serviceAccountID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -34,26 +34,26 @@ func (q *Queries) CountActiveAPIKeysByUser(ctx context.Context, userID pgtype.UU
 const createAPIKey = `-- name: CreateAPIKey :one
 INSERT INTO
     api_keys (
-        user_id,
+        service_account_id,
         key_hash,
         name,
         description,
         expires_at
     )
-VALUES ($1, $2, $3, $4, $5) RETURNING id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active
+VALUES ($1, $2, $3, $4, $5) RETURNING id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id
 `
 
 type CreateAPIKeyParams struct {
-	UserID      pgtype.UUID        `json:"user_id"`
-	KeyHash     string             `json:"key_hash"`
-	Name        string             `json:"name"`
-	Description pgtype.Text        `json:"description"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ServiceAccountID pgtype.UUID        `json:"service_account_id"`
+	KeyHash          string             `json:"key_hash"`
+	Name             string             `json:"name"`
+	Description      pgtype.Text        `json:"description"`
+	ExpiresAt        pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error) {
 	row := q.db.QueryRow(ctx, createAPIKey,
-		arg.UserID,
+		arg.ServiceAccountID,
 		arg.KeyHash,
 		arg.Name,
 		arg.Description,
@@ -62,7 +62,6 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.KeyHash,
 		&i.Name,
 		&i.Description,
@@ -72,6 +71,7 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.IsActive,
+		&i.ServiceAccountID,
 	)
 	return i, err
 }
@@ -98,7 +98,7 @@ func (q *Queries) DeleteExpiredAPIKeys(ctx context.Context) error {
 }
 
 const getAPIKeyByHash = `-- name: GetAPIKeyByHash :one
-SELECT id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active
+SELECT id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id
 FROM api_keys
 WHERE
     key_hash = $1
@@ -115,7 +115,6 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.KeyHash,
 		&i.Name,
 		&i.Description,
@@ -125,12 +124,13 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, 
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.IsActive,
+		&i.ServiceAccountID,
 	)
 	return i, err
 }
 
 const getAPIKeyByID = `-- name: GetAPIKeyByID :one
-SELECT id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active FROM api_keys WHERE id = $1
+SELECT id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id FROM api_keys WHERE id = $1
 `
 
 func (q *Queries) GetAPIKeyByID(ctx context.Context, id pgtype.UUID) (ApiKey, error) {
@@ -138,7 +138,6 @@ func (q *Queries) GetAPIKeyByID(ctx context.Context, id pgtype.UUID) (ApiKey, er
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.KeyHash,
 		&i.Name,
 		&i.Description,
@@ -148,6 +147,7 @@ func (q *Queries) GetAPIKeyByID(ctx context.Context, id pgtype.UUID) (ApiKey, er
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.IsActive,
+		&i.ServiceAccountID,
 	)
 	return i, err
 }
@@ -169,7 +169,7 @@ SELECT
     MAX(last_used_at) as last_used
 FROM api_keys
 WHERE
-    user_id = $1
+    service_account_id = $1
 `
 
 type GetAPIKeyUsageStatsRow struct {
@@ -179,8 +179,8 @@ type GetAPIKeyUsageStatsRow struct {
 	LastUsed   interface{} `json:"last_used"`
 }
 
-func (q *Queries) GetAPIKeyUsageStats(ctx context.Context, userID pgtype.UUID) (GetAPIKeyUsageStatsRow, error) {
-	row := q.db.QueryRow(ctx, getAPIKeyUsageStats, userID)
+func (q *Queries) GetAPIKeyUsageStats(ctx context.Context, serviceAccountID pgtype.UUID) (GetAPIKeyUsageStatsRow, error) {
+	row := q.db.QueryRow(ctx, getAPIKeyUsageStats, serviceAccountID)
 	var i GetAPIKeyUsageStatsRow
 	err := row.Scan(
 		&i.TotalKeys,
@@ -191,12 +191,16 @@ func (q *Queries) GetAPIKeyUsageStats(ctx context.Context, userID pgtype.UUID) (
 	return i, err
 }
 
-const listAPIKeysByUserID = `-- name: ListAPIKeysByUserID :many
-SELECT id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC
+const listAPIKeysByServiceAccountID = `-- name: ListAPIKeysByServiceAccountID :many
+SELECT id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id
+FROM api_keys
+WHERE
+    service_account_id = $1
+ORDER BY created_at DESC
 `
 
-func (q *Queries) ListAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) ([]ApiKey, error) {
-	rows, err := q.db.Query(ctx, listAPIKeysByUserID, userID)
+func (q *Queries) ListAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID pgtype.UUID) ([]ApiKey, error) {
+	rows, err := q.db.Query(ctx, listAPIKeysByServiceAccountID, serviceAccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +210,6 @@ func (q *Queries) ListAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) (
 		var i ApiKey
 		if err := rows.Scan(
 			&i.ID,
-			&i.UserID,
 			&i.KeyHash,
 			&i.Name,
 			&i.Description,
@@ -216,6 +219,7 @@ func (q *Queries) ListAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) (
 			&i.LastUsedAt,
 			&i.RevokedAt,
 			&i.IsActive,
+			&i.ServiceAccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -227,18 +231,18 @@ func (q *Queries) ListAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) (
 	return items, nil
 }
 
-const listActiveAPIKeysByUserID = `-- name: ListActiveAPIKeysByUserID :many
-SELECT id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active
+const listActiveAPIKeysByServiceAccountID = `-- name: ListActiveAPIKeysByServiceAccountID :many
+SELECT id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id
 FROM api_keys
 WHERE
-    user_id = $1
+    service_account_id = $1
     AND is_active = true
     AND revoked_at IS NULL
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListActiveAPIKeysByUserID(ctx context.Context, userID pgtype.UUID) ([]ApiKey, error) {
-	rows, err := q.db.Query(ctx, listActiveAPIKeysByUserID, userID)
+func (q *Queries) ListActiveAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID pgtype.UUID) ([]ApiKey, error) {
+	rows, err := q.db.Query(ctx, listActiveAPIKeysByServiceAccountID, serviceAccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +252,6 @@ func (q *Queries) ListActiveAPIKeysByUserID(ctx context.Context, userID pgtype.U
 		var i ApiKey
 		if err := rows.Scan(
 			&i.ID,
-			&i.UserID,
 			&i.KeyHash,
 			&i.Name,
 			&i.Description,
@@ -258,6 +261,7 @@ func (q *Queries) ListActiveAPIKeysByUserID(ctx context.Context, userID pgtype.U
 			&i.LastUsedAt,
 			&i.RevokedAt,
 			&i.IsActive,
+			&i.ServiceAccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -284,19 +288,19 @@ func (q *Queries) RevokeAPIKey(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
-const revokeAllUserAPIKeys = `-- name: RevokeAllUserAPIKeys :exec
+const revokeAllServiceAccountAPIKeys = `-- name: RevokeAllServiceAccountAPIKeys :exec
 UPDATE api_keys
 SET
     is_active = false,
     revoked_at = NOW(),
     updated_at = NOW()
 WHERE
-    user_id = $1
+    service_account_id = $1
     AND is_active = true
 `
 
-func (q *Queries) RevokeAllUserAPIKeys(ctx context.Context, userID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, revokeAllUserAPIKeys, userID)
+func (q *Queries) RevokeAllServiceAccountAPIKeys(ctx context.Context, serviceAccountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllServiceAccountAPIKeys, serviceAccountID)
 	return err
 }
 
@@ -321,7 +325,7 @@ SET
     description = $3,
     updated_at = NOW()
 WHERE
-    id = $1 RETURNING id, user_id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active
+    id = $1 RETURNING id, key_hash, name, description, expires_at, created_at, updated_at, last_used_at, revoked_at, is_active, service_account_id
 `
 
 type UpdateAPIKeyNameParams struct {
@@ -335,7 +339,6 @@ func (q *Queries) UpdateAPIKeyName(ctx context.Context, arg UpdateAPIKeyNamePara
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.KeyHash,
 		&i.Name,
 		&i.Description,
@@ -345,6 +348,7 @@ func (q *Queries) UpdateAPIKeyName(ctx context.Context, arg UpdateAPIKeyNamePara
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.IsActive,
+		&i.ServiceAccountID,
 	)
 	return i, err
 }

@@ -12,16 +12,16 @@ type APIKeyRepository interface {
 	CreateAPIKey(ctx context.Context, apiKey *domain.APIKey) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (*domain.APIKey, error)
 	GetAPIKeyByID(ctx context.Context, id string) (*domain.APIKey, error)
-	ListAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error)
-	ListActiveAPIKeysByUserID(ctx context.Context, userID string) ([]*domain.APIKey, error)
+	ListAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error)
+	ListActiveAPIKeysByServiceAccountID(ctx context.Context, serviceAccountID string) ([]*domain.APIKey, error)
 	UpdateAPIKeyLastUsed(ctx context.Context, id string) error
 	UpdateAPIKeyName(ctx context.Context, id, name, description string) (*domain.APIKey, error)
 	RevokeAPIKey(ctx context.Context, id string) error
-	RevokeAllUserAPIKeys(ctx context.Context, userID string) error
+	RevokeAllServiceAccountAPIKeys(ctx context.Context, serviceAccountID string) error
 	DeleteAPIKey(ctx context.Context, id string) error
 	DeleteExpiredAPIKeys(ctx context.Context) error
-	CountActiveAPIKeysByUser(ctx context.Context, userID string) (int64, error)
-	GetAPIKeyUsageStats(ctx context.Context, userID string) (*APIKeyStats, error)
+	CountActiveAPIKeysByServiceAccount(ctx context.Context, serviceAccountID string) (int64, error)
+	GetAPIKeyUsageStats(ctx context.Context, serviceAccountID string) (*APIKeyStats, error)
 }
 
 type APIKeyStats struct {
