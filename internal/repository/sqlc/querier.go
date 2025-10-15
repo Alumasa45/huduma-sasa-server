@@ -21,6 +21,7 @@ type Querier interface {
 	CountActivePasswordResetTokensByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveSessionsByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveTokensByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
+	CountDoctorsByTenant(ctx context.Context, tenantID pgtype.UUID) (int64, error)
 	CountFailedLoginAttemptsByIP(ctx context.Context, ipAddress *netip.Addr) (int64, error)
 	CountFailedLoginAttemptsByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountPermissions(ctx context.Context) (int64, error)
@@ -32,6 +33,7 @@ type Querier interface {
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error)
 	CreateAuthAuditLog(ctx context.Context, arg CreateAuthAuditLogParams) (AuthAuditLog, error)
 	CreateAuthToken(ctx context.Context, arg CreateAuthTokenParams) (AuthToken, error)
+	CreateDoctor(ctx context.Context, arg CreateDoctorParams) (Doctor, error)
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) (PasswordResetToken, error)
 	CreatePermission(ctx context.Context, arg CreatePermissionParams) (Permission, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error)
@@ -44,6 +46,7 @@ type Querier interface {
 	DeactivateSession(ctx context.Context, sessionToken string) error
 	DeleteAPIKey(ctx context.Context, id pgtype.UUID) error
 	DeleteAllUserPasswordResetTokens(ctx context.Context, userID pgtype.UUID) error
+	DeleteDoctor(ctx context.Context, id pgtype.UUID) error
 	DeleteExpiredAPIKeys(ctx context.Context) error
 	DeleteExpiredPasswordResetTokens(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
@@ -70,6 +73,9 @@ type Querier interface {
 	GetAuthTokenByHash(ctx context.Context, tokenHash string) (AuthToken, error)
 	GetAuthTokensByUserID(ctx context.Context, userID pgtype.UUID) ([]AuthToken, error)
 	GetAuthTokensByUserIDAndType(ctx context.Context, arg GetAuthTokensByUserIDAndTypeParams) ([]AuthToken, error)
+	GetDoctorByID(ctx context.Context, id pgtype.UUID) (Doctor, error)
+	GetDoctorByUserID(ctx context.Context, userID pgtype.UUID) (Doctor, error)
+	GetDoctorWithUser(ctx context.Context, id pgtype.UUID) (GetDoctorWithUserRow, error)
 	GetFailedLoginAttempts(ctx context.Context) ([]AuthAuditLog, error)
 	GetFailedLoginAttemptsByIP(ctx context.Context, ipAddress *netip.Addr) ([]AuthAuditLog, error)
 	GetFailedLoginAttemptsByUser(ctx context.Context, userID pgtype.UUID) ([]AuthAuditLog, error)
@@ -108,6 +114,8 @@ type Querier interface {
 	ListActiveTenants(ctx context.Context) ([]Tenant, error)
 	ListAllRoles(ctx context.Context) ([]Role, error)
 	ListAllUsers(ctx context.Context) ([]User, error)
+	ListDoctorsBySpecialization(ctx context.Context, arg ListDoctorsBySpecializationParams) ([]Doctor, error)
+	ListDoctorsByTenant(ctx context.Context, tenantID pgtype.UUID) ([]Doctor, error)
 	ListPasswordResetTokensByUserID(ctx context.Context, userID pgtype.UUID) ([]PasswordResetToken, error)
 	ListPermissions(ctx context.Context) ([]Permission, error)
 	ListPermissionsByResource(ctx context.Context, resource string) ([]Permission, error)
@@ -142,6 +150,9 @@ type Querier interface {
 	ServiceAccountHasRole(ctx context.Context, arg ServiceAccountHasRoleParams) (bool, error)
 	UpdateAPIKeyLastUsed(ctx context.Context, id pgtype.UUID) error
 	UpdateAPIKeyName(ctx context.Context, arg UpdateAPIKeyNameParams) (ApiKey, error)
+	UpdateDoctor(ctx context.Context, arg UpdateDoctorParams) (Doctor, error)
+	UpdateDoctorAcceptingAppointments(ctx context.Context, arg UpdateDoctorAcceptingAppointmentsParams) error
+	UpdateDoctorGoogleCalendar(ctx context.Context, arg UpdateDoctorGoogleCalendarParams) error
 	UpdatePermission(ctx context.Context, arg UpdatePermissionParams) (Permission, error)
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error)
 	UpdateServiceAccount(ctx context.Context, arg UpdateServiceAccountParams) (ServiceAccount, error)
