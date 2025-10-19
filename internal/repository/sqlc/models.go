@@ -49,6 +49,23 @@ type AuthToken struct {
 	ClientInfo []byte             `json:"client_info"`
 }
 
+type Doctor struct {
+	ID                         pgtype.UUID        `json:"id"`
+	TenantID                   pgtype.UUID        `json:"tenant_id"`
+	UserID                     pgtype.UUID        `json:"user_id"`
+	Name                       string             `json:"name"`
+	Specialization             string             `json:"specialization"`
+	LicenseNumber              string             `json:"license_number"`
+	ConsultationFee            pgtype.Numeric     `json:"consultation_fee"`
+	ConsultationDuration       int32              `json:"consultation_duration"`
+	AcceptingAppointments      bool               `json:"accepting_appointments"`
+	GoogleCalendarConnected    pgtype.Bool        `json:"google_calendar_connected"`
+	GoogleCalendarID           pgtype.Text        `json:"google_calendar_id"`
+	GoogleCalendarRefreshToken pgtype.Text        `json:"google_calendar_refresh_token"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type PasswordResetToken struct {
 	ID        pgtype.UUID        `json:"id"`
 	UserID    pgtype.UUID        `json:"user_id"`
